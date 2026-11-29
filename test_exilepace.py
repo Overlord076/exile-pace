@@ -6,6 +6,7 @@ SCRIPT = Path(__file__).resolve().parent / "heist_stats.py"
 P1_LOG = """2026/11/23 10:00:00 1000 [INFO Client 1] : You have entered The Rogue Harbour.
 2026/11/23 10:01:00 1001 [INFO Client 1] : You have entered Bunker.
 2026/11/23 10:03:00 1002 [INFO Client 1] : You have entered The Rogue Harbour.
+2026/11/23 10:03:15 1002b [INFO Client 1] : Deal completed.
 2026/11/23 10:03:40 1003 [INFO Client 1] : You have entered Mansion.
 2026/11/23 10:05:40 1004 [INFO Client 1] : You have entered The Rogue Harbour.
 2026/11/23 10:06:10 1005 [INFO Client 1] : You have entered Mansion.

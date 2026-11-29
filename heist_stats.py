@@ -1,6 +1,6 @@
 # Author: MuonSuzuki | Created with AI assistance
 import sys
-VERSION = "1.17.9"
+VERSION = "1.18.1"
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 AUTHOR = "MuonSuzuki"
@@ -265,13 +265,14 @@ heist_zones = {
 heist_area_ids = {
     "HeistBunker": "Бункер", "HeistSewers": "Подполье", "HeistMansion": "Особняк",
     "HeistVault": "Хранилище", "HeistReliquary": "Хранилище", "HeistRobotTunnels": "Тоннели", "HeistDungeon": "Лаборатория",
-    "HeistLibrary": "Библиотека", "HeistSmugglersDen": "Логово", "HeistCourts": "Архив",
+    "HeistLibrary": "Библиотека", "HeistSmugglersDen": "Логово", "HeistMines": "Логово", "HeistCourts": "Архив",
     "HeistBoss_AdmiralDarnaw": "Уник: Смерть Дарно", "HeistBoss_TheTwins": "Уник: Близнецы",
     "HeistBoss_Vox": "Уник: Разрушение Нерушимого", "HeistBoss_Nashta": "Уник: Сердце славы",
     "HeistBoss_SlaverKing": "Уник: Король работорговцев"
 }
 gen_rx = re.compile(r'^(\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}).*?Generating level \d+ area "([^"]+)" with seed (\d+)')
 STATS_CACHE_FILE = APP_DIR / "stats_cache.json"
+heist_rogues_rx = re.compile(r"\] (Карст|Тиббс|Айла|Туллина|Найлз|Ненет|Виндери|Джанна|Хак|Karst|Tibbs|Isla|Tullina|Niles|Nenet|Vinderi|Gianna|Huck)[^:]*:")
 harbour = {"The Rogue Harbour", "Разбойничья гавань"}
 
 poe2_hubs = {
@@ -523,6 +524,11 @@ def load_heist_events_cached(path):
             fb.seek(offset); chunk = fb.read(); new_off = fb.tell()
         for ln in chunk.decode("utf-8", errors="ignore").splitlines():
             if "LOG FILE OPENING" in ln: events.append((ln[:19], "LOG_OPEN", "", "")); continue
+            if "Сделка совершена" in ln or "Deal completed" in ln or "The deal is done" in ln:
+                events.append((ln[:19], "DEAL", "", "")); continue
+            rm = heist_rogues_rx.search(ln)
+            if rm:
+                events.append((ln[:19], "ROGUE", rm.group(1), "")); continue
             gm = gen_rx.search(ln)
             if gm: events.append((gm.group(1), "GEN", gm.group(2), gm.group(3))); continue
             m = rx.search(ln)
@@ -539,34 +545,42 @@ def map_heist_area(aid, zname):
     return heist_zones.get(zname)
 
 def stats_poe1():
-    runs, cur, last_aid, last_seed, p_brk = [], "—", "", "", False
+    runs, cur, last_aid, last_seed, p_brk, p_deal = [], "—", "", "", False, False
+    cur_rogues = set()
     for ts_s, kind, val, extra in load_heist_events_cached(log_path):
         if kind == "LOG_OPEN": p_brk = True; continue
+        if kind == "DEAL": p_deal = True; continue
+        if kind == "ROGUE": cur_rogues.add(val); continue
         if kind == "GEN": last_aid, last_seed = val, extra; continue
         if kind == "ENTER":
             try: ts = datetime.strptime(ts_s, "%Y/%m/%d %H:%M:%S")
             except Exception: continue
+            if runs:
+                runs[-1][6].update(cur_rogues)
+            cur_rogues = set()
             nz = map_heist_area(last_aid, val)
             cur = nz if nz else val
             if (not start_date or ts.date() >= start_date) and (not end_date or ts.date() <= end_date):
-                runs.append((ts, val, last_aid, last_seed, p_brk))
-            p_brk = False
+                runs.append([ts, val, last_aid, last_seed, p_brk, p_deal, set()])
+            p_brk = False; p_deal = False
+    if runs:
+        runs[-1][6].update(cur_rogues)
 
     c_cnt = bp_cnt = w_cnt = 0
     seen_solo_seeds = set()
     z_cnt = defaultdict(int); c_rec, w_rec, h_rec = [], [], []; t_heist = t_harb = 0.0; i = 0
     while i < len(runs):
-        ts, z, aid, seed, brk = runs[i]; nz = map_heist_area(aid, z)
+        ts, z, aid, seed, brk, _, rogues = runs[i]; nz = map_heist_area(aid, z)
         if z in harbour and 0 < i < len(runs) - 1:
-            p_ts, p_z, p_a, _, _ = runs[i-1]
-            n_ts, n_z, n_a, _, n_brk = runs[i+1]
+            p_ts, p_z, p_a, _, _, _, _ = runs[i-1]
+            n_ts, n_z, n_a, _, n_brk, _, _ = runs[i+1]
             if (map_heist_area(p_a, p_z) or map_heist_area(n_a, n_z)) and not n_brk:
                 hd = (n_ts - ts).total_seconds()
                 if 1 <= hd <= 900: t_harb += hd; h_rec.append(hd)
         if nz:
             first_d = None
             if i + 1 < len(runs):
-                nx_ts, _, _, _, nx_brk = runs[i+1]
+                nx_ts, _, _, _, nx_brk, _, _ = runs[i+1]
                 if not nx_brk:
                     first_d = (nx_ts - ts).total_seconds()
             # Пропускаем пустые перезаходы быстрее 25 секунд
@@ -579,18 +593,18 @@ def stats_poe1():
             wing_zones = [nz]
             j = i + 1
             while j < len(runs):
-                nts, nzone, naid, nseed, nbrk = runs[j]
+                nts, nzone, naid, nseed, nbrk, ndeal, _ = runs[j]
                 if nbrk: break
                 nnz = map_heist_area(naid, nzone)
                 if nzone in harbour:
                     if j + 1 < len(runs):
-                        ats, azone, aaid, aseed, abrk = runs[j+1]
+                        ats, azone, aaid, aseed, abrk, adeal, _ = runs[j+1]
                         anz = map_heist_area(aaid, azone); hp = (ats - nts).total_seconds()
-                        if not abrk and anz and (ats - last_t).total_seconds() < 3600 and ((seed and aseed == seed) or (anz == nz and hp <= 45) or (not seed and not aseed and hp <= 30)):
+                        if not abrk and not adeal and not ndeal and anz and (ats - last_t).total_seconds() < 3600 and ((seed and aseed == seed) or hp <= 90):
                             if 1 <= hp <= 900: t_harb += hp; h_rec.append(hp)
                             wings += 1; wing_zones.append(anz)
                             if j + 2 < len(runs):
-                                e_ts, _, _, _, e_brk = runs[j+2]
+                                e_ts, _, _, _, e_brk, _, _ = runs[j+2]
                                 if not e_brk:
                                     wd = (e_ts - ats).total_seconds()
                                     if 35 <= wd <= 1200: w_durs.append((wd, anz, ats)); t_heist += wd
@@ -599,13 +613,17 @@ def stats_poe1():
                 elif nnz and (nts - last_t).total_seconds() < 2700:
                     wings += 1; wing_zones.append(nnz)
                     if j + 1 < len(runs):
-                        e_ts, _, _, _, e_brk = runs[j+1]
+                        e_ts, _, _, _, e_brk, _, _ = runs[j+1]
                         if not e_brk:
                             wd = (e_ts - nts).total_seconds()
                             if 35 <= wd <= 1200: w_durs.append((wd, nnz, nts)); t_heist += wd
                     last_t = nts; j += 1; continue
                 else: break
-            if wings > 1:
+            had_deal_after = False
+            if j < len(runs) and runs[j][5]: had_deal_after = True
+            if j + 1 < len(runs) and runs[j+1][5]: had_deal_after = True
+            is_single_wing_bp = (wings == 1 and len(rogues) >= 2 and not nz.startswith("Уник:") and not had_deal_after)
+            if wings > 1 or is_single_wing_bp:
                 bp_cnt += 1; w_cnt += wings; w_rec.extend(w_durs)
                 for wz in wing_zones: z_cnt[wz] += 1
             else:
@@ -620,7 +638,7 @@ def stats_poe1():
 
     global _active_zone_start
     if not poe2_mode and not blight_mode and runs:
-        lts, lz, laid, _, _ = runs[-1]
+        lts, lz, laid, _, _, _, _ = runs[-1]
         _active_zone_start = lts if (map_heist_area(laid, lz) and (datetime.now() - lts).total_seconds() <= 1800) else None
     tot = c_cnt + w_cnt; tf = t_heist + t_harb
     return {"cur": cur, "c": c_cnt, "bp": bp_cnt, "w": w_cnt, "ac": sum(x[0] for x in c_rec)/len(c_rec) if c_rec else 0, "bc": min(c_rec, key=itemgetter(0)) if c_rec else None, "aw": sum(x[0] for x in w_rec)/len(w_rec) if w_rec else 0, "bw": min(w_rec, key=itemgetter(0)) if w_rec else None, "ah": sum(h_rec)/len(h_rec) if h_rec else 0, "rph": tot/(tf/3600) if tf > 0 else 0, "th": t_heist, "tb": t_harb, "sh": (t_heist/tf*100) if tf > 0 else 0, "zc": z_cnt}
