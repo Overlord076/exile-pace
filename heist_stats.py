@@ -1,6 +1,6 @@
 # Author: MuonSuzuki | Created with AI assistance
 import sys
-VERSION = "1.17.3"
+VERSION = "1.17.4"
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 AUTHOR = "MuonSuzuki"
@@ -68,7 +68,7 @@ def parse_ver(v):
         return (0, 0, 0)
 
 def check_latest_release():
-    url = f"https://github.com{GITHUB_REPO}/releases/latest"
+    url = f"https://api.github.com/repos/{GITHUB_REPO.strip(chr(47))}/releases/latest"
     req = urllib.request.Request(url, headers={"User-Agent": "ExilePace-Updater"})
     with urllib.request.urlopen(req, timeout=6) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -111,7 +111,7 @@ def perform_self_update():
                 os.replace(tmp_exe, cur_exe)
             print(f"Бинарник успешно обновлен до v{latest}! Перезапустите программу.")
         else:
-            raw_url = f"https://raw.githubusercontent.com{GITHUB_REPO}/main/heist_stats.py"
+            raw_url = f"https://raw.githubusercontent.com/{GITHUB_REPO.strip(chr(47))}/main/heist_stats.py"
             cur_py = Path(__file__).resolve()
             tmp_py = cur_py.with_suffix(".py.new")
             urllib.request.urlretrieve(raw_url, tmp_py)
