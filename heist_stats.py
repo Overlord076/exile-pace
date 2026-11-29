@@ -1,6 +1,6 @@
 # Author: MuonSuzuki | Created with AI assistance
 import sys
-VERSION = "1.17.8"
+VERSION = "1.17.9"
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 AUTHOR = "MuonSuzuki"
@@ -1010,7 +1010,7 @@ if __name__ == "__main__":
                         if os.path.exists(".lock_poe2"): os.remove(".lock_poe2")
                     except Exception: pass
                     cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, str(Path(__file__).resolve())]
-                    subprocess.Popen(cmd + sys.argv[1:])
+                    import subprocess; subprocess.Popen([a for a in (cmd + sys.argv[1:]) if a != "--fg"])
                     r.after(400, r.destroy)
                 r.after(0, _restart)
             else:
