@@ -1,6 +1,6 @@
 # Author: MuonSuzuki | Created with AI assistance
 import sys
-VERSION = "1.17.2"
+VERSION = "1.17.3"
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 AUTHOR = "MuonSuzuki"
@@ -553,6 +553,7 @@ def stats_poe1():
             p_brk = False
 
     c_cnt = bp_cnt = w_cnt = 0
+    seen_solo_seeds = set()
     z_cnt = defaultdict(int); c_rec, w_rec, h_rec = [], [], []; t_heist = t_harb = 0.0; i = 0
     while i < len(runs):
         ts, z, aid, seed, brk = runs[i]; nz = map_heist_area(aid, z)
@@ -563,13 +564,20 @@ def stats_poe1():
                 hd = (n_ts - ts).total_seconds()
                 if 1 <= hd <= 900: t_harb += hd; h_rec.append(hd)
         if nz:
-            wings, last_t, w_durs = 1, ts, []
+            first_d = None
             if i + 1 < len(runs):
                 nx_ts, _, _, _, nx_brk = runs[i+1]
                 if not nx_brk:
-                    d = (nx_ts - ts).total_seconds()
-                    if 35 <= d <= 1200: w_durs.append((d, nz, ts)); t_heist += d
-            z_cnt[nz] += 1; j = i + 1
+                    first_d = (nx_ts - ts).total_seconds()
+            # Пропускаем пустые перезаходы быстрее 25 секунд
+            if first_d is not None and 0 <= first_d < 25:
+                i += 1
+                continue
+            wings, last_t, w_durs = 1, ts, []
+            if first_d is not None and 35 <= first_d <= 1200:
+                w_durs.append((first_d, nz, ts)); t_heist += first_d
+            wing_zones = [nz]
+            j = i + 1
             while j < len(runs):
                 nts, nzone, naid, nseed, nbrk = runs[j]
                 if nbrk: break
@@ -580,7 +588,7 @@ def stats_poe1():
                         anz = map_heist_area(aaid, azone); hp = (ats - nts).total_seconds()
                         if not abrk and anz and (ats - last_t).total_seconds() < 3600 and ((seed and aseed == seed) or (not seed and not aseed and hp <= 30)):
                             if 1 <= hp <= 900: t_harb += hp; h_rec.append(hp)
-                            wings += 1; z_cnt[anz] += 1
+                            wings += 1; wing_zones.append(anz)
                             if j + 2 < len(runs):
                                 e_ts, _, _, _, e_brk = runs[j+2]
                                 if not e_brk:
@@ -589,7 +597,7 @@ def stats_poe1():
                             last_t = ats; j += 2; continue
                     break
                 elif nnz and (nts - last_t).total_seconds() < 2700:
-                    wings += 1; z_cnt[nnz] += 1
+                    wings += 1; wing_zones.append(nnz)
                     if j + 1 < len(runs):
                         e_ts, _, _, _, e_brk = runs[j+1]
                         if not e_brk:
@@ -597,8 +605,16 @@ def stats_poe1():
                             if 35 <= wd <= 1200: w_durs.append((wd, nnz, nts)); t_heist += wd
                     last_t = nts; j += 1; continue
                 else: break
-            if wings > 1: bp_cnt += 1; w_cnt += wings; w_rec.extend(w_durs)
-            else: c_cnt += 1; c_rec.extend(w_durs)
+            if wings > 1:
+                bp_cnt += 1; w_cnt += wings; w_rec.extend(w_durs)
+                for wz in wing_zones: z_cnt[wz] += 1
+            else:
+                if seed and seed in seen_solo_seeds:
+                    i = j
+                    continue
+                if seed: seen_solo_seeds.add(seed)
+                c_cnt += 1; c_rec.extend(w_durs)
+                for wz in wing_zones: z_cnt[wz] += 1
             i = j
         else: i += 1
 
