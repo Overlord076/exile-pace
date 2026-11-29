@@ -1,6 +1,6 @@
 # Author: MuonSuzuki | Created with AI assistance
 import sys
-VERSION = "1.17.7"
+VERSION = "1.17.8"
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 AUTHOR = "MuonSuzuki"
@@ -1015,7 +1015,7 @@ if __name__ == "__main__":
                 r.after(0, _restart)
             else:
                 r.after(0, lambda: upd_lbl.config(text="⚠ Ошибка обновления (повторить)", fg="#bf616a", cursor="hand2"))
-        threading.Thread(target=_dl, daemon=True).start()
+        _bg_th.Thread(target=_dl, daemon=True).start()
 
     upd_lbl.bind("<ButtonRelease-1>", do_inapp_update)
 
@@ -1030,7 +1030,7 @@ if __name__ == "__main__":
                     r.after(0, _show)
             except Exception as e:
                 logger.debug(f"Фоновая проверка обновлений: {e}")
-        threading.Thread(target=_chk, daemon=True).start()
+        _bg_th.Thread(target=_chk, daemon=True).start()
         r.after(300000, bg_update_check)
 
     r.after(3000, bg_update_check)
