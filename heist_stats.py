@@ -1,6 +1,6 @@
 # Author: MuonSuzuki | Created with AI assistance
 import sys
-VERSION = "1.17.4"
+VERSION = "1.17.5"
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 AUTHOR = "MuonSuzuki"
@@ -514,7 +514,7 @@ def load_heist_events_cached(path):
         st = os.stat(path); mtime = st.st_mtime
         if STATS_CACHE_FILE.exists():
             cd = json.loads(STATS_CACHE_FILE.read_text(encoding="utf-8"))
-            if cd.get("path") == str(path) and cd.get("offset", 0) <= st.st_size:
+            if cd.get("ver") == VERSION and cd.get("path") == str(path) and cd.get("offset", 0) <= st.st_size:
                 events, offset = cd.get("events", []), cd.get("offset", 0)
                 if offset == st.st_size: return events
     except Exception: events, offset = [], 0
@@ -527,7 +527,7 @@ def load_heist_events_cached(path):
             if gm: events.append((gm.group(1), "GEN", gm.group(2), gm.group(3))); continue
             m = rx.search(ln)
             if m: events.append((m.group(1), "ENTER", (m.group(2) or m.group(3)).strip(), ""))
-        try: STATS_CACHE_FILE.write_text(json.dumps({"path": str(path), "offset": new_off, "mtime": mtime, "events": events}, ensure_ascii=False), encoding="utf-8")
+        try: STATS_CACHE_FILE.write_text(json.dumps({"ver": VERSION, "path": str(path), "offset": new_off, "mtime": mtime, "events": events}, ensure_ascii=False), encoding="utf-8")
         except Exception: pass
     except Exception: pass
     return events
