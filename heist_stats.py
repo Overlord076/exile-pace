@@ -1,6 +1,6 @@
 # Author: MuonSuzuki | Created with AI assistance
 import sys
-VERSION = "1.17.5"
+VERSION = "1.17.6"
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 blight_mode = any(a.strip().lower() in ("--blight", "-b", "blight") for a in sys.argv[1:])
 AUTHOR = "MuonSuzuki"
@@ -1026,12 +1026,12 @@ if __name__ == "__main__":
                 if latest and parse_ver(latest) > parse_ver(VERSION):
                     def _show():
                         upd_lbl.config(text=f"⬆ Доступна v{latest} — нажми для обновления", fg="#a3be8c")
-                        upd_bar.pack(fill="x", side="bottom")
+                        upd_bar.pack(fill="x", side="bottom", before=lbl)
                     r.after(0, _show)
             except Exception as e:
                 logger.debug(f"Фоновая проверка обновлений: {e}")
         threading.Thread(target=_chk, daemon=True).start()
-        r.after(21600000, bg_update_check)
+        r.after(300000, bg_update_check)
 
     r.after(3000, bg_update_check)
     setup_tray()
